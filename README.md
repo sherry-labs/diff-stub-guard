@@ -45,8 +45,11 @@ By default, `--fail-on high` exits `1` only on high-confidence regressions while
 Requires **Python 3.11+** and `git`. Zero third-party runtime dependencies.
 
 ```bash
-# Install from source / editable
-pip install -e .
+# Run immediately with uvx (no checkout needed)
+uvx --from git+https://github.com/sherry-labs/diff-stub-guard.git diff-stub-guard --staged
+
+# Or install directly via pip
+pip install git+https://github.com/sherry-labs/diff-stub-guard.git
 
 # Compare working tree against index (default)
 diff-stub-guard
