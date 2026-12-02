@@ -1,0 +1,10 @@
+- id: diff-stub-guard
+  name: diff-stub-guard
+  description: >-
+    Deterministic Python git-diff AST guardrail for weakened tests,
+    tautological asserts, skipped tests, gutted stubs, and mocked-out SUT changes.
+  entry: diff-stub-guard --staged
+  language: python
+  types: [python]
+  stages: [pre-commit]
+  pass_filenames: false

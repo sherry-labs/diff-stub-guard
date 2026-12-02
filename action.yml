@@ -1,0 +1,131 @@
+name: "diff-stub-guard"
+description: "Deterministic Python git-diff AST guardrail for weakened tests, tautological asserts, skipped tests, gutted stubs, and mocked-out SUT changes."
+branding:
+  icon: "shield"
+  color: "orange"
+
+inputs:
+  base:
+    description: "Base git commit/ref to compare from (defaults to PR merge-base or HEAD~1)."
+    required: false
+    default: ""
+  head:
+    description: "Head git commit/ref to compare to (defaults to PR head SHA or HEAD)."
+    required: false
+    default: "HEAD"
+  fail-on:
+    description: "Minimum severity to exit non-zero: high, medium, or none."
+    required: false
+    default: "high"
+  select:
+    description: "Comma-separated rule IDs to enable (e.g. DSG001,DSG002,DSG007)."
+    required: false
+    default: ""
+  ignore:
+    description: "Comma-separated rule IDs to ignore."
+    required: false
+    default: ""
+  exclude:
+    description: "Comma-separated glob patterns to exclude."
+    required: false
+    default: ""
+  config:
+    description: "Explicit path to pyproject.toml."
+    required: false
+    default: ""
+  post-summary:
+    description: "Write a Markdown summary table to GITHUB_STEP_SUMMARY (true/false)."
+    required: false
+    default: "true"
+  python-version:
+    description: "Python version to install when running the action."
+    required: false
+    default: "3.12"
+
+outputs:
+  exit-code:
+    description: "Exit code returned by diff-stub-guard (0 clean, 1 findings, 2 error)."
+    value: ${{ steps.run.outputs.exit_code }}
+  findings-count:
+    description: "Total findings reported by diff-stub-guard."
+    value: ${{ steps.run.outputs.findings_count }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run diff-stub-guard
+      id: run
+      shell: bash
+      env:
+        DSG_ACTION_PATH: ${{ github.action_path }}
+        DSG_INPUT_BASE: ${{ inputs.base }}
+        DSG_INPUT_HEAD: ${{ inputs.head }}
+        DSG_INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        DSG_INPUT_SELECT: ${{ inputs.select }}
+        DSG_INPUT_IGNORE: ${{ inputs.ignore }}
+        DSG_INPUT_EXCLUDE: ${{ inputs.exclude }}
+        DSG_INPUT_CONFIG: ${{ inputs.config }}
+        DSG_POST_SUMMARY: ${{ inputs.post-summary }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: |
+        set -euo pipefail
+
+        HEAD_REF="${DSG_INPUT_HEAD:-HEAD}"
+        if [[ -n "${DSG_INPUT_BASE}" ]]; then
+          BASE_REF="${DSG_INPUT_BASE}"
+        elif [[ -n "${PR_BASE_SHA}" && -n "${PR_HEAD_SHA}" ]]; then
+          HEAD_REF="${PR_HEAD_SHA}"
+          if BASE_REF="$(git merge-base "${PR_BASE_SHA}" "${PR_HEAD_SHA}" 2>/dev/null)"; then
+            :
+          else
+            BASE_REF="${PR_BASE_SHA}"
+          fi
+        else
+          BASE_REF="HEAD~1"
+        fi
+
+        ARGS=(--base "${BASE_REF}" --head "${HEAD_REF}" --fail-on "${DSG_INPUT_FAIL_ON}")
+        if [[ -n "${DSG_INPUT_SELECT}" ]]; then
+          ARGS+=(--select "${DSG_INPUT_SELECT}")
+        fi
+        if [[ -n "${DSG_INPUT_IGNORE}" ]]; then
+          ARGS+=(--ignore "${DSG_INPUT_IGNORE}")
+        fi
+        if [[ -n "${DSG_INPUT_EXCLUDE}" ]]; then
+          IFS=',' read -ra EXCLUDES <<< "${DSG_INPUT_EXCLUDE}"
+          for pat in "${EXCLUDES[@]}"; do
+            pat_trimmed="${pat#"${pat%%[![:space:]]*}"}"
+            pat_trimmed="${pat_trimmed%"${pat_trimmed##*[![:space:]]}"}"
+            if [[ -n "${pat_trimmed}" ]]; then
+              ARGS+=(--exclude "${pat_trimmed}")
+            fi
+          done
+        fi
+        if [[ -n "${DSG_INPUT_CONFIG}" ]]; then
+          ARGS+=(--config "${DSG_INPUT_CONFIG}")
+        fi
+
+        export PYTHONPATH="${DSG_ACTION_PATH}/src${PYTHONPATH:+:${PYTHONPATH}}"
+
+        set +e
+        python -m diff_stub_guard "${ARGS[@]}" --format github
+        EXIT_CODE=$?
+        set -e
+
+        JSON_OUT="$(python -m diff_stub_guard "${ARGS[@]}" --format json --fail-on none 2>/dev/null || echo '{"summary":{"total_findings":0}}')"
+        FINDINGS_COUNT="$(python -c 'import json, sys; print(json.loads(sys.stdin.read()).get("summary", {}).get("total_findings", 0))' <<< "${JSON_OUT}")"
+
+        echo "exit_code=${EXIT_CODE}" >> "${GITHUB_OUTPUT}"
+        echo "findings_count=${FINDINGS_COUNT}" >> "${GITHUB_OUTPUT}"
+
+        if [[ "${DSG_POST_SUMMARY}" == "true" && -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+          python -m diff_stub_guard "${ARGS[@]}" --format markdown --fail-on none >> "${GITHUB_STEP_SUMMARY}" || true
+        fi
+
+        exit "${EXIT_CODE}"
