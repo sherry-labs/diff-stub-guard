@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "diff-stub-guard"
+version = "0.1.0"
+description = "Deterministic Python git-diff AST guardrail for weakened tests, tautological asserts, skipped tests, gutted stubs, and mocked-out SUT changes."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "diff-stub-guard contributors" }]
+keywords = [
+    "python",
+    "ast",
+    "git-diff",
+    "pre-commit",
+    "github-actions",
+    "code-review",
+    "testing",
+    "linter",
+    "ai-guardrail",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.scripts]
+diff-stub-guard = "diff_stub_guard.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/sherry-labs/diff-stub-guard"
+Repository = "https://github.com/sherry-labs/diff-stub-guard"
+Issues = "https://github.com/sherry-labs/diff-stub-guard/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/diff_stub_guard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

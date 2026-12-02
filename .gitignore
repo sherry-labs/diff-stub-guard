@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local experiments & AI collaboration handoff artifacts
+stage0/
+collab/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
